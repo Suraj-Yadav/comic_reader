@@ -65,7 +65,7 @@ void loadCoverForRemoteFile(
 	ComicSource& src, std::string_view storage,
 	std::filesystem::path& coverPage) {
 	coverPage = cacheDirectory / (std::string(storage) + "_Cover.webp");
-	downloadComic(src.chapterId, [&](const std::string& data) {
+	downloadComic(src.chapterId, false, [&](const std::string& data) {
 		saveStream(coverPage, data);
 		return false;
 	});
@@ -77,7 +77,7 @@ void loadFromRemoteFile(
 	ProgressUpdate progress) {
 	const auto extractedCache = cacheDirectory / storage;
 	int index = 0;
-	downloadComic(id, [&](const std::string& data) {
+	downloadComic(id, true, [&](const std::string& data) {
 		auto path = extractedCache / (std::to_string(index++) + ".webp");
 		saveStream(path, data);
 		pages.emplace_back(path);

@@ -19,15 +19,21 @@
 #include "comic.hpp"
 #include "util.hpp"
 
-cpr::ConnectionPool pool;
+thread_local cpr::ConnectionPool pool;
+
+const auto TIMEOUT = cpr::Timeout{1000 * 60};
 
 auto handlerError(cpr::Response&& resp) {
-	if (resp.error) { return std::make_pair(std::move(resp), resp.error); }
+	if (resp.error) {
+		auto err = resp.error;
+		return std::make_pair(std::move(resp), std::move(err));
+	}
 	if ((resp.status_code / 100) != 2) {
 		auto msg =
 			std::format("Code: {}, Body: {}", resp.status_code, resp.text);
+		auto code = resp.status_code;
 		return std::make_pair(
-			std::move(resp), cpr::Error(resp.status_code, std::move(msg)));
+			std::move(resp), cpr::Error(code, std::move(msg)));
 	}
 	return std::make_pair(std::move(resp), cpr::Error{});
 }
@@ -37,8 +43,7 @@ auto graphQuery(const nlohmann::json& json, std::string server = getServer()) {
 		cpr::Post(
 			cpr::Url{std::format("http://{}/api/graphql", server)}, pool,
 			cpr::BodyView{json.dump()},
-			cpr::Header{{"Content-Type", "application/json"}},
-			cpr::Timeout{1000 * 60}));
+			cpr::Header{{"Content-Type", "application/json"}}, TIMEOUT));
 }
 
 constexpr std::string_view SERVER_INFO = R"({
@@ -133,8 +138,29 @@ constexpr std::string_view FETCH_CHAPTER_PAGES =
 	} 
 })";
 
+void serialDownloader(
+	const std::vector<cpr::Url>& urls,
+	const std::function<bool(cpr::Response&& resp)>& func) {
+	for (const auto& url : urls) {
+		if (!func(cpr::Get(url, pool, TIMEOUT))) { return; }
+	}
+}
+void parallelDownloader(
+	const std::vector<cpr::Url>& urls,
+	const std::function<bool(cpr::Response&& resp)>& func) {
+	std::vector<cpr::AsyncResponse> responses{};
+	responses.reserve(urls.size());
+	for (const auto& url : urls) {
+		responses.emplace_back(cpr::GetAsync(url, TIMEOUT));
+	}
+	for (auto& response : responses) {
+		if (!func(response.get())) { return; }
+	}
+}
+
 void downloadComic(
-	int id, const std::function<bool(const std::string& data)>& func) {
+	int id, bool parallelDownload,
+	const std::function<bool(const std::string& data)>& func) {
 	auto [resp, err] = graphQuery(
 		nlohmann::json{
 			{"query", FETCH_CHAPTER_PAGES},
@@ -150,17 +176,22 @@ void downloadComic(
 		return;
 	}
 	auto server = getServer();
-	for (auto& page : j["data"]["fetchChapterPages"]["pages"]) {
-		auto [dResp, dErr] = handlerError(
-			cpr::Get(
-				cpr::Url{std::format(
-					"http://{}{}", server, page.get<std::string>())}));
+	std::vector<cpr::Url> urls;
+	for (const auto& page : j["data"]["fetchChapterPages"]["pages"]
+								.get<std::vector<std::string>>()) {
+		urls.emplace_back(std::format("http://{}{}", server, page));
+	}
+	const auto downloader =
+		parallelDownload ? parallelDownloader : serialDownloader;
+
+	downloader(urls, [&func](cpr::Response&& resp) {
+		auto [dResp, dErr] = handlerError(std::move(resp));
 		if (dErr) {
 			LOG_WARN("Unable to download page", dErr.message);
-			return;
+			return false;
 		}
-		if (!func(dResp.text)) { return; }
-	}
+		return func(dResp.text);
+	});
 }
 
 constexpr std::string_view MARK_CHAPTER_AS_READ =

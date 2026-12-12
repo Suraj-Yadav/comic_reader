@@ -96,21 +96,6 @@ void ImagePool::clear() {
 
 wxSize PageViewer::size(int index) { return sizes[index]; }
 
-#include <wx/dcmemory.h>
-
-inline wxBitmap joinHorizontal(const wxBitmap& left, const wxBitmap& right) {
-	const int h = std::max(left.GetHeight(), right.GetHeight());
-	wxBitmap out(left.GetWidth() + right.GetWidth(), h);
-	{
-		wxMemoryDC dc(out);
-		dc.SetBackground(*wxBLACK_BRUSH);
-		dc.Clear();
-		dc.DrawBitmap(left, 0, (h - left.GetHeight()) / 2);
-		dc.DrawBitmap(right, left.GetWidth(), (h - right.GetHeight()) / 2);
-	}  // the dc must be destroyed before `out` is used
-	return out;
-}
-
 void PageViewer::draw(wxGraphicsContext& gc, int index) {
 	if (mapping[index].size() == 1) {
 		auto i = mapping[index][0];
@@ -142,6 +127,7 @@ void PageViewer::update(PageView v) {
 			sizes.emplace_back(::size(pool.paths[i]));
 			mapping.emplace_back(std::vector<SIZE_T>{i});
 		}
+		return;
 	}
 	auto i = 0u;
 	if (view == PageView::DoublePageOddLR ||
