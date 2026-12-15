@@ -4,7 +4,8 @@ set -e
 
 export CMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake
 
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release || {
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+      -DVCPKG_TARGET_TRIPLET=${VCPKG_TARGET_TRIPLET:-x64-linux} || {
 	cat build/vcpkg_installed/vcpkg/issue_body.md
 	exit 1
 }
