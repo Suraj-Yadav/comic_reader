@@ -17,7 +17,6 @@ RUN rm -rf /var/lib/apt/lists/*
 # Install vcpkg
 ARG VCPKG_COMMIT=383f2d8161f32597e5f61ee3685283cefd5d48cd
 RUN git clone https://github.com/microsoft/vcpkg.git /vcpkg && git -C /vcpkg checkout $VCPKG_COMMIT && /vcpkg/bootstrap-vcpkg.sh -disableMetrics
-RUN git -C /vcpkg apply /vcpkg/patch.diff 
 
 ENV VCPKG_TARGET_TRIPLET=x64-linux-release
 
