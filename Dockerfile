@@ -1,34 +1,28 @@
 FROM ubuntu:24.04 AS build
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update && apt-get install -y build-essential wget cmake git curl zip pkg-config
-
-ENV VCPKG_INSTALLATION_ROOT=/vcpkg
-
-# Install stuff needed by vcpkg
-RUN apt-get install -y x11-xserver-utils libxi-dev libltdl-dev 
-RUN apt-get install -y libxtst-dev python3-jinja2 libxrandr-dev 
-RUN apt-get install -y autoconf-archive bison python3-venv
-RUN apt-get install -y libdbus-1-3
-
-# Cleanup 
-RUN rm -rf /var/lib/apt/lists/*
+# Install stuff needed by vcpkg and builder
+RUN apt-get update && apt-get install -y git build-essential curl zip unzip tar wget cmake
 
 # Install vcpkg
+ENV VCPKG_INSTALLATION_ROOT=/vcpkg
 ARG VCPKG_COMMIT=383f2d8161f32597e5f61ee3685283cefd5d48cd
-RUN git clone https://github.com/microsoft/vcpkg.git /vcpkg && git -C /vcpkg checkout $VCPKG_COMMIT && /vcpkg/bootstrap-vcpkg.sh -disableMetrics
+RUN git clone https://github.com/microsoft/vcpkg.git /vcpkg && git -C $VCPKG_INSTALLATION_ROOT checkout $VCPKG_COMMIT && $VCPKG_INSTALLATION_ROOT/bootstrap-vcpkg.sh -disableMetrics
 
 ENV VCPKG_TARGET_TRIPLET=x64-linux-release
 
 WORKDIR /src
+
 # Build vcpkg stuff before
-COPY vcpkg.json ./
-RUN /vcpkg/vcpkg install --triplet=x64-linux-release \
-  && rm -rf /vcpkg/buildtrees /vcpkg/downloads /vcpkg/packages
+COPY deps.cmake ./
+RUN VCPKG_TARGET_TRIPLET=x64-linux-release cmake -P deps.cmake
+
+# Cleanup for docker image
+RUN rm -rf /var/lib/apt/lists/* /vcpkg/buildtrees /vcpkg/downloads /vcpkg/packages
 
 COPY . .
 
-RUN VCPKG_TARGET_TRIPLET=x64-linux-release bash ./resource/builder.sh
+RUN VCPKG_TARGET_TRIPLET=$VCPKG_TARGET_TRIPLET bash ./resource/builder.sh
 
 FROM scratch AS artifacts
 COPY --from=build /src/build/Comic_Reader-x86_64.AppImage /

@@ -11,6 +11,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS
     CACHE INTERNAL ""
 )
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/deps.cmake)
+
 find_package(cpr CONFIG REQUIRED)
 find_package(LibArchive REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
