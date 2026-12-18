@@ -82,7 +82,7 @@ bool MyApp::OnInit() {
 	VIPS_INIT(argv[0]);
 	delete wxLog::SetActiveTarget(new wxLogStream(nullptr, wxConvUTF8));
 	::wxInitAllImageHandlers();
-
+	//
 	SetAppName("comic_reader");
 	SetVendorName("suraj-yadav");
 
