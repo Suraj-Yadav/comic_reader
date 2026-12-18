@@ -20,8 +20,6 @@ RUN VCPKG_TARGET_TRIPLET=x64-linux-release cmake -P deps.cmake || true
 # Cleanup for docker image
 RUN rm -rf /var/lib/apt/lists/* /vcpkg/buildtrees /vcpkg/downloads /vcpkg/packages
 
-RUN echo test
-
 COPY . .
 
 RUN VCPKG_TARGET_TRIPLET=$VCPKG_TARGET_TRIPLET bash ./resource/builder.sh
