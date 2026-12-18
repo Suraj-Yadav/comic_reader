@@ -4,10 +4,12 @@ set -e
 
 export CMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake
 
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release || {
-	cat build/vcpkg_installed/vcpkg/issue_body.md
-	exit 1
-}
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+	-DVCPKG_TARGET_TRIPLET=${VCPKG_TARGET_TRIPLET:-x64-linux} \
+	-DVCPKG_HOST_TRIPLET=${VCPKG_TARGET_TRIPLET:-x64-linux} || {
+		cat build/vcpkg_installed/vcpkg/issue_body.md
+		exit 1
+	}
 
 rm build/comic_reader-*.zip || true
 
@@ -26,7 +28,7 @@ unzip $FILE
 mv $NAME AppDir
 
 pushd /tmp
-	wget -c https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+wget -c https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
 chmod +x linuxdeploy-*.AppImage
 popd
 

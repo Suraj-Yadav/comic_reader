@@ -27,6 +27,13 @@ bool saveThumbnail(
 	const std::filesystem::path& src, const std::filesystem::path& dest,
 	const int MAX_DIM) {
 	if (!std::filesystem::exists(src)) { return false; }
+
+	auto tmp = dest;
+	if (src == dest) {
+		tmp = dest.parent_path() /
+			  (dest.stem().string() + "_tmp" + dest.extension().string());
+	}
+
 	const auto img = vips::VImage::new_from_file(src.c_str());
 
 	if ((std::max)(img.width(), img.height()) < MAX_DIM) {
@@ -42,7 +49,8 @@ bool saveThumbnail(
 			->set("height", MAX_DIM)
 			->set("size", VIPS_SIZE_DOWN));
 
-	thumb.write_to_file(dest.c_str());
+	thumb.write_to_file(tmp.c_str());
+	if (src == dest) { std::filesystem::rename(tmp, dest); }
 	return true;
 }
 
